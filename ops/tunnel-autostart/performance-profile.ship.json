@@ -1,0 +1,21 @@
+{
+  "profile": "lite",
+  "profiles": {
+    "lite": {
+      "note": "School gate / 2-4GB / older Win10 + HDD - no local Admin Web; gate tunnels ON when Cloud HQ is configured (remote admin console); MariaDB buffer 48MB; API heap 72MB; API bind loopback",
+      "adminHub": false,
+      "cloudTunnels": true,
+      "apiHeapMb": 72,
+      "dbBufferPoolMb": 48,
+      "apiBindLoopback": true
+    },
+    "balanced": {
+      "note": "Admin + gate on same PC",
+      "adminHub": true,
+      "cloudTunnels": true,
+      "apiHeapMb": 128,
+      "dbBufferPoolMb": 128,
+      "apiBindLoopback": false
+    }
+  }
+}
