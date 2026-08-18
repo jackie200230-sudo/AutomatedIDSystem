@@ -1,0 +1,12 @@
+{
+  "version": "2.0.6",
+  "code": 206,
+  "releasedAt": "2026-08-18",
+  "title": "Automated ID System",
+  "notes": [
+    "2.0.6: Gate tunnels start automatically when Cloud HQ is configured (cloudflared on .exe launch).",
+    "2.0.5: Optimized startup and memory use for low-end processors, 4 GB RAM, and HDD-based school PCs.",
+    "Improved small-screen and high-DPI layouts from 1024x768 through 1920x1080.",
+    "RFID capture receives focus immediately; one Escape press returns the gate to sign-in."
+  ]
+}
