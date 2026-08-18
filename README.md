@@ -1,16 +1,14 @@
 # Automated ID System
 
-Production sources live on the school/dev PC. This repository carries operational
-patches and tooling.
+## You still see Version 2.0.5 because Setup was not rebuilt
 
-## Tunnel auto-start (Cloud HQ OFFLINE fix)
-
-If Cloud HQ shows a gate as **OFFLINE** after a fresh Lite 2.0.5 install, run on the
-school PC as Administrator:
+2.0.5 is the last compiled installer. The Cloud HQ tunnel auto-start fix is
+**2.0.6**. Cancel any 2.0.5 Setup window, then on the Windows PC:
 
 ```powershell
 cd ops\tunnel-autostart\scripts
-.\Apply-TunnelAutoStartFix.ps1 -InstallRoot "C:\Program Files\AutomatedIDSystem" -Restart
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Lite-2.0.6.ps1
 ```
 
-See `ops/tunnel-autostart/TUNNEL-AUTOSTART.md` for details.
+Install the new Desktop `AutomatedIDSystem-Setup-3307-Lite.exe` only after
+its ProductVersion is `2.0.6`. Full plan: `ops/tunnel-autostart/TUNNEL-AUTOSTART.md`.

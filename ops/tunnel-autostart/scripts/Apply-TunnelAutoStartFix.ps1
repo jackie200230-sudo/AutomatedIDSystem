@@ -19,6 +19,7 @@
 param(
     [string]$InstallRoot = "C:\Program Files\AutomatedIDSystem",
     [string]$PublishRoot = "",
+    [string]$Version = "2.0.6",
     [switch]$Restart
 )
 
@@ -65,34 +66,22 @@ var tunnelPolicy = require('./hub-tunnel-policy.js');
         }
     }
 
-    # Replace legacy wantTunnels block (2.0.5 low-end default OFF + flag toggle).
-    $legacy = @'
-    var wantTunnels = !(perf && perf.cloudTunnels === false);
-    // Per-PC tunnel toggle (no rebuild needed). Lite defaults tunnels OFF to save
-    // RAM/CPU/network on low-end gate PCs; a school that needs remote gate access to
-    // THIS PC drops an 'enable-tunnels.flag' file in the app folder (or sets
-    // AIDS_ENABLE_TUNNELS=1). AIDS_DISABLE_TUNNELS=1 forces them off anywhere.
-    try {
-        if (process.env.AIDS_ENABLE_TUNNELS === '1' ||
-            fs.existsSync(path.join(APP, 'enable-tunnels.flag'))) {
-            wantTunnels = true;
-        }
-        if (process.env.AIDS_DISABLE_TUNNELS === '1') {
-            wantTunnels = false;
-        }
-    } catch (eTunToggle) {}
-'@
     $replacement = "    var wantTunnels = tunnelPolicy.wantCloudTunnels(APP, perf);"
-    if ($text.Contains($legacy)) {
-        $text = $text.Replace($legacy, $replacement)
-    } else {
-        # Already patched or slightly different whitespace — try line-based fallback.
+    if ($text -notmatch 'var wantTunnels = tunnelPolicy\.wantCloudTunnels') {
         $text = [regex]::Replace(
             $text,
-            'var wantTunnels\s*=\s*!\(perf\s*&&\s*perf\.cloudTunnels\s*===\s*false\);[\s\S]*?catch\s*\(\s*eTunToggle\s*\)\s*\{\s*\}',
-            $replacement,
+            'var wantTunnels\s*=\s*!\(perf\s*&&\s*perf\.cloudTunnels\s*===\s*false\);[\s\S]*?(?=\r?\n\s*(?:var |if |try |function ))',
+            $replacement + "`r`n",
             1
         )
+        if ($text -notmatch 'var wantTunnels = tunnelPolicy\.wantCloudTunnels') {
+            $text = [regex]::Replace(
+                $text,
+                'var wantTunnels\s*=\s*!\(perf\s*&&\s*perf\.cloudTunnels\s*===\s*false\);',
+                $replacement,
+                1
+            )
+        }
     }
 
     if ($text -match 'var wantTunnels = tunnelPolicy\.wantCloudTunnels') {
@@ -117,6 +106,22 @@ function Update-PerformanceProfile([string]$root) {
     return $true
 }
 
+function Stamp-AppVersion([string]$root) {
+    $dest = Join-Path $root "app-version.json"
+    $stampPath = Join-Path $OpsRoot "app-version.2.0.6.json"
+    if (-not (Test-Path $dest) -or -not (Test-Path $stampPath)) { return $false }
+    Backup-File $dest
+    $j = Get-Content $dest -Raw -Encoding UTF8 | ConvertFrom-Json
+    $stamp = Get-Content $stampPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $j.version = $Version
+    $j.releasedAt = [string]$stamp.releasedAt
+    if ($stamp.notes) { $j.notes = @($stamp.notes) }
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText($dest, (($j | ConvertTo-Json -Depth 8) + "`n"), $utf8)
+    Write-Ok "app-version.json = $Version"
+    return $true
+}
+
 function Stop-Aids([string]$root) {
     $stop = Join-Path $root "installer\scripts\stop-aids-for-update.ps1"
     if (Test-Path $stop) {
@@ -133,10 +138,12 @@ if (-not (Test-Path $InstallRoot)) {
 }
 Patch-FastBoot $InstallRoot | Out-Null
 Update-PerformanceProfile $InstallRoot | Out-Null
+Stamp-AppVersion $InstallRoot | Out-Null
 
 if ($PublishRoot -and (Test-Path $PublishRoot)) {
     Write-Step "Patch publish tree: $PublishRoot"
     Patch-FastBoot $PublishRoot | Out-Null
+    Stamp-AppVersion $PublishRoot | Out-Null
     $shipDest = Join-Path $PublishRoot "installer\performance-profile.ship.json"
     if (Test-Path (Split-Path $shipDest -Parent)) {
         Copy-Item -Force $ShipProfile $shipDest

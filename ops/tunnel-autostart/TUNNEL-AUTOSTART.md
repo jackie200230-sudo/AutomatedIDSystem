@@ -1,41 +1,53 @@
-# Tunnel auto-start fix (2.0.6)
+# Version 2.0.6 plan (why Setup still says 2.0.5)
 
-## Problem
-Lite 2.0.5 turned **cloudflared** off by default (`cloudTunnels: false`) to save RAM on
-low-end PCs. After a clean reinstall, Cloud HQ shows the gate **OFFLINE** because the
-remote admin console cannot reach the PC without a gate tunnel.
+You still see **Version 2.0.5** because that is the last **compiled** Setup.exe.
+The tunnel fix lives in this repo as source. Inno Setup does not change until
+`Build-Lite-2.0.6.ps1` runs on the Windows PC that has ISCC and the publish tree.
 
-RFID on the local PC still works. Only remote Cloud HQ live access is affected.
+Do **not** finish the 2.0.5 wizard that is currently open. Cancel it.
 
-## Fix
-1. `hub-tunnel-policy.js` — if `admin-hub.json` has a remote `cloudHubUrl` or
-   `adminWebUrl`, tunnels start automatically when `fast-boot.js` runs.
-2. `performance-profile.ship.json` — Lite profile sets `cloudTunnels: true` again.
-3. `Apply-TunnelAutoStartFix.ps1` — patches an existing install under Program Files.
+## Plan
 
-## On the school PC (immediate)
-Run in **Administrator** PowerShell from the publish/installer folder:
+| Step | What | Result |
+|------|------|--------|
+| 1 | Close the 2.0.5 Setup window | Avoid installing the pack that leaves tunnels off |
+| 2 | On the Windows dev PC, pull this branch | `ops/tunnel-autostart` is present |
+| 3 | Run `Build-Lite-2.0.6.ps1` as Administrator | Desktop Setup EXEs show ProductVersion **2.0.6** |
+| 4 | Install **only** the new Desktop `AutomatedIDSystem-Setup-3307-Lite.exe` | Welcome page says Version 2.0.6 |
+| 5 | Launch the app, wait ~30s | Task Manager shows **cloudflared.exe** |
+| 6 | Refresh Cloud HQ | Gate is live, not OFFLINE |
+
+## Build command (Windows)
 
 ```powershell
+cd C:\Users\Jack Russell\AutomatedIDSystem
+git fetch origin
+git checkout cursor/tunnel-autostart-f4c6
 cd ops\tunnel-autostart\scripts
-.\Apply-TunnelAutoStartFix.ps1 -Restart
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Lite-2.0.6.ps1
 ```
 
-Or if only Program Files exists:
+The script stamps `#define MyAppVersion "2.0.6"`, bundles `hub-tunnel-policy.js`,
+sets Lite `cloudTunnels: true`, and compiles 3304/3305/3306/3307 Lite Setup to the Desktop.
+
+Confirm before installing:
+
+```powershell
+(Get-Item "$env:USERPROFILE\Desktop\AutomatedIDSystem-Setup-3307-Lite.exe").VersionInfo.ProductVersion
+```
+
+That must print `2.0.6`. If it still prints `2.0.5`, you opened the old file.
+
+## Already installed 2.0.5 (no rebuild yet)
 
 ```powershell
 cd ops\tunnel-autostart\scripts
 .\Apply-TunnelAutoStartFix.ps1 -InstallRoot "C:\Program Files\AutomatedIDSystem" -Restart
 ```
 
-Then confirm **cloudflared.exe** appears in Task Manager within ~30 seconds.
-
-## Rebuild installers (2.0.6)
-After merging this branch on the dev PC:
-1. Copy `hub-tunnel-policy.js` into publish root.
-2. Patch `fast-boot.js` to use `tunnelPolicy.wantCloudTunnels(APP, perf)` (or run Apply script against publish tree).
-3. Recompile Lite `.iss` files with `hub-tunnel-policy.js` in `[Files]`.
-4. Bump `#define MyAppVersion` to `2.0.6`.
+That patches Program Files, stamps `app-version.json` to 2.0.6, and starts cloudflared.
+It does **not** change the Setup.exe you already have on the Desktop until you run the build script.
 
 ## Opt out (one PC only)
-Create `C:\Program Files\AutomatedIDSystem\disable-tunnels.flag` and restart the app.
+
+Create `C:\Program Files\AutomatedIDSystem\disable-tunnels.flag` and restart.
